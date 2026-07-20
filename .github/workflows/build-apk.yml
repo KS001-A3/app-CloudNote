@@ -1,0 +1,50 @@
+name: Build Android APK
+
+# CloudNote M1 — GitHub Actions 云构建 APK（ADR-001）。
+# 路径：Expo prebuild 生成原生 android 工程 → gradle assembleDebug → 可安装 debug APK artifact。
+# 不用 Expo Go / eas / Expo 账号；本地零 Android 工具链。
+# debug 签名可直接安装（release 签名/keystore 作为后续硬化）。
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Expo prebuild (generate native android project)
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloudnote-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
